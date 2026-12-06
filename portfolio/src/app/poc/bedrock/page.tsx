@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import ProfileChat from "@/components/poc/ProfileChat";
 import { POCS } from "@/lib/pocs";
 
 const poc = POCS.find((p) => p.slug === "bedrock")!;
@@ -25,21 +26,25 @@ export default function BedrockPoc() {
       </section>
 
       <div className="wrap poc-body">
-        <section className="demo" aria-label="Demo">
-          <div>
-            <div className="ico"><svg><use href="#i-spark" /></svg></div>
-            <h2>Demo coming soon</h2>
-            <p>The interactive Bedrock demo will be built here.</p>
-          </div>
-        </section>
+        <ProfileChat />
         <aside className="poc-side">
           <div className="box">
             <h3>Project</h3>
             <dl>
               <dt>Status</dt><dd>{poc.status}</dd>
               <dt>Platform</dt><dd>Amazon Bedrock</dd>
+              <dt>Model</dt><dd>Amazon Nova 2 Lite</dd>
+              <dt>API</dt><dd>NestJS on AWS Lambda</dd>
               <dt>Built with</dt><dd>Next.js</dd>
             </dl>
+          </div>
+          <div className="box">
+            <h3>How it works</h3>
+            <ol className="how">
+              <li>Your question goes to a NestJS API on AWS Lambda.</li>
+              <li>The model searches a Bedrock Knowledge Base of Prakash&apos;s profile and calls tools for exact details like contact links.</li>
+              <li>Bedrock Guardrails screen every question and answer, keeping it on topic and private.</li>
+            </ol>
           </div>
         </aside>
       </div>
