@@ -10,6 +10,7 @@ import Skills from "@/components/home/Skills";
 import Education from "@/components/home/Education";
 import Contact from "@/components/home/Contact";
 import RevealOnScroll from "@/components/RevealOnScroll";
+import ProfileChat from "@/components/poc/ProfileChat";
 
 /** Home page: the resume. */
 export default function Home() {
@@ -29,6 +30,7 @@ export default function Home() {
         <Contact />
       </main>
       <RevealOnScroll />
+      <ProfileChat variant="dock" />
     </>
   );
 }

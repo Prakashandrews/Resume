@@ -1,12 +1,21 @@
 "use client";
 
-import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 /** The profile agent API (profile-agent-service). Override per environment with NEXT_PUBLIC_PROFILE_AGENT_URL. */
 const API_URL =
   process.env.NEXT_PUBLIC_PROFILE_AGENT_URL ??
   "https://rh4s23g6gi.execute-api.ap-southeast-2.amazonaws.com";
 const MAX_LENGTH = 1000;
+
+const DOCK_TITLE = "Want to ask Prakash more about his profile?";
+
+/** Shown as the assistant's first message; it is not sent to the API. */
+const GREETING =
+  "Hi! I'm an AI assistant for Prakash's profile.\n" +
+  "Prakash M S is a **Technical Lead in Singapore** with 15+ years of experience delivering banking, agritech and AI platforms for organisations such as Yara, OCBC, UOB and Deutsche Bank. " +
+  "At Yara Asia he leads platforms used by 50,000+ farmers, running on AWS with 99.9% uptime.\n" +
+  "Ask me about his experience, skills, projects or how to get in touch.";
 
 const SUGGESTIONS = [
   "What is Prakash's current role?",
@@ -20,17 +29,32 @@ type Message = { role: "user" | "assistant"; text: string; citations?: string[];
 type ChatResponse = { reply: string; citations: string[] };
 type Problem = { detail?: string };
 
-export default function ProfileChat() {
+type Props = {
+  /** "panel" sits in the page; "dock" is a collapsible window fixed to the bottom corner. */
+  variant?: "panel" | "dock";
+};
+
+export default function ProfileChat({ variant = "panel" }: Props) {
+  const dock = variant === "dock";
   // Created on the first question (not during render), and replaced by "New chat".
   const sessionId = useRef<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(!dock);
   const logRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const ids = useId();
+
+  // Follow the conversation; before the first question, keep the greeting in view from its start.
+  useEffect(() => {
+    if (messages.length === 0) return;
+    logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: "smooth" });
+  }, [messages, busy, open]);
 
   useEffect(() => {
-    logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: "smooth" });
-  }, [messages, busy]);
+    if (dock && open) inputRef.current?.focus();
+  }, [dock, open]);
 
   async function ask(question: string) {
     const text = question.trim();
@@ -77,43 +101,35 @@ export default function ProfileChat() {
     setInput("");
   }
 
-  return (
-    <section className="chat" aria-label="Ask about Prakash">
-      <header className="chat-head">
-        <div className="ico"><svg aria-hidden="true"><use href="#i-spark" /></svg></div>
-        <div>
-          <h2>Ask about Prakash</h2>
-          <p>Answers come from his profile, via Amazon Bedrock.</p>
-        </div>
-        {messages.length > 0 && (
-          <button type="button" className="chat-reset" onClick={reset} disabled={busy}>
-            New chat
-          </button>
-        )}
-      </header>
+  const resetButton = messages.length > 0 && (
+    <button type="button" className="chat-reset" onClick={reset} disabled={busy}>
+      New chat
+    </button>
+  );
 
+  const body = (
+    <>
       <div className="chat-log" ref={logRef} aria-live="polite">
-        {messages.length === 0 ? (
-          <div className="chat-empty">
-            <p>Try one of these:</p>
-            <div className="chat-suggest">
-              {SUGGESTIONS.map((s) => (
-                <button key={s} type="button" onClick={() => void ask(s)}>{s}</button>
-              ))}
-            </div>
+        <div className="msg msg-assistant">
+          <div className="bubble">{renderReply(GREETING)}</div>
+        </div>
+        {messages.length === 0 && (
+          <div className="chat-suggest" aria-label="Suggested questions">
+            {SUGGESTIONS.map((s) => (
+              <button key={s} type="button" onClick={() => void ask(s)}>{s}</button>
+            ))}
           </div>
-        ) : (
-          messages.map((m, i) => (
-            <div key={i} className={`msg msg-${m.role}${m.error ? " msg-error" : ""}`}>
-              <div className="bubble">{m.role === "assistant" ? renderReply(m.text) : m.text}</div>
-              {m.citations && m.citations.length > 0 && (
-                <div className="msg-sources">
-                  Sources: {m.citations.map((c) => <span key={c}>{sourceLabel(c)}</span>)}
-                </div>
-              )}
-            </div>
-          ))
         )}
+        {messages.map((m, i) => (
+          <div key={i} className={`msg msg-${m.role}${m.error ? " msg-error" : ""}`}>
+            <div className="bubble">{m.role === "assistant" ? renderReply(m.text) : m.text}</div>
+            {m.citations && m.citations.length > 0 && (
+              <div className="msg-sources">
+                Sources: {m.citations.map((c) => <span key={c}>{sourceLabel(c)}</span>)}
+              </div>
+            )}
+          </div>
+        ))}
         {busy && (
           <div className="msg msg-assistant">
             <div className="bubble typing" aria-label="Assistant is typing"><span /><span /><span /></div>
@@ -122,9 +138,10 @@ export default function ProfileChat() {
       </div>
 
       <form className="chat-form" onSubmit={onSubmit}>
-        <label htmlFor="chat-input" className="sr-only">Your question</label>
+        <label htmlFor={`${ids}-input`} className="sr-only">Your question</label>
         <input
-          id="chat-input"
+          id={`${ids}-input`}
+          ref={inputRef}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           maxLength={MAX_LENGTH}
@@ -135,6 +152,53 @@ export default function ProfileChat() {
         <button type="submit" disabled={busy || !input.trim()}>Send</button>
       </form>
       <p className="chat-note">AI answers can be wrong. Don&apos;t share personal information.</p>
+    </>
+  );
+
+  if (dock) {
+    return (
+      <section
+        className={`chat chat-dock${open ? " is-open" : ""}`}
+        aria-label="Chat about Prakash's profile"
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && open) setOpen(false);
+        }}
+      >
+        <div className="chat-dock-bar">
+          <button
+            type="button"
+            className="chat-dock-toggle"
+            aria-expanded={open}
+            aria-controls={`${ids}-body`}
+            onClick={() => setOpen((o) => !o)}
+          >
+            <span className="ico"><svg aria-hidden="true"><use href="#i-spark" /></svg></span>
+            <span className="chat-dock-title">{DOCK_TITLE}</span>
+            <svg className="chat-dock-chevron" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <span className="sr-only">{open ? "Minimise chat" : "Open chat"}</span>
+          </button>
+          {open && resetButton}
+        </div>
+        <div id={`${ids}-body`} className="chat-dock-body" hidden={!open}>
+          {body}
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className="chat" aria-label="Ask about Prakash">
+      <header className="chat-head">
+        <div className="ico"><svg aria-hidden="true"><use href="#i-spark" /></svg></div>
+        <div>
+          <h2>Ask about Prakash</h2>
+          <p>Answers come from his profile, via Amazon Bedrock.</p>
+        </div>
+        {resetButton}
+      </header>
+      {body}
     </section>
   );
 }
