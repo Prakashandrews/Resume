@@ -9,6 +9,7 @@ const inter = Inter({ variable: "--font-inter", subsets: ["latin"], weight: ["40
 const jakarta = Plus_Jakarta_Sans({ variable: "--font-jakarta", subsets: ["latin"], weight: ["600", "700", "800"] });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://resume-theta-sage.vercel.app"),
   title: { default: "Prakash M S | Technical Lead", template: "%s | Prakash M S" },
   description:
     "Prakash M S, Technical Lead and AI Engineer in Singapore. 15+ years leading enterprise web, mobile and cloud delivery for banking, agritech and technology.",
