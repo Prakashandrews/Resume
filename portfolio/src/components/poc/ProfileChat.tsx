@@ -2,10 +2,8 @@
 
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 
-/** The profile agent API (profile-agent-service). Override per environment with NEXT_PUBLIC_PROFILE_AGENT_URL. */
-const API_URL =
-  process.env.NEXT_PUBLIC_PROFILE_AGENT_URL ??
-  "https://rh4s23g6gi.execute-api.ap-southeast-2.amazonaws.com";
+/** Same-site server route; only the server talks to the profile agent service (see app/api/chat/route.ts). */
+const CHAT_ENDPOINT = "/api/chat";
 const MAX_LENGTH = 1000;
 
 const DOCK_TITLE = "Want to ask Prakash more about his profile?";
@@ -64,7 +62,7 @@ export default function ProfileChat({ variant = "panel" }: Props) {
     setBusy(true);
     sessionId.current ??= crypto.randomUUID();
     try {
-      const res = await fetch(`${API_URL}/v1/agent/chat`, {
+      const res = await fetch(CHAT_ENDPOINT, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ sessionId: sessionId.current, message: text }),
